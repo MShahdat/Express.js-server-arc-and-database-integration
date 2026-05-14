@@ -1,6 +1,7 @@
 import express, { type Application, type Request, type Response } from "express";
 import { Pool, Result } from 'pg'
 import config from "./config/env";
+import { errorResponse, notFoundResponse, successResponse } from "./utility/sendResponse";
 
 
 const app: Application = express()
@@ -40,10 +41,11 @@ initDB()
 
 //& GET ROOT DIRECTORY
 app.get('/', (req: Request, res: Response) => {
+  console.log(req.body)
   // res.send('hello express')
   res.status(200).json({
-    "message": "Express Server",
-    "authon": "Shahdat"
+    "message": "Express.js Server Architecture and Database Integration",
+    "authon": "Shahdat Hossain"
   })
 })
 
@@ -51,34 +53,24 @@ app.get('/', (req: Request, res: Response) => {
 //& POST METHOD()
 app.post('/api/users', async (req: Request, res: Response) => {
   try {
-    // console.log(req.body)
-
     const body = req.body;
-    const { name, email, password, age } = body
+    const keys = Object.keys(body)
+    const values = Object.values(body)
+
+    const col = keys.join(", ")
+    const placeholder = keys.map((_, idx) => `$${idx + 1}`).join(", ")
+    console.log(col, placeholder)
+
     const result = await pool.query(
       `
-        INSERT INTO users (name, email, password, age) VALUES ($1, $2, $3, $4)
+        INSERT INTO users (${col}) VALUES (${placeholder})
         RETURNING *
-    `, [name, email, password, age]);
+    `, values);
 
-
-    const response = {
-      status: true,
-      message: 'User created successfully!',
-      statusCode: 201,
-      data: result.rows[0]
-    }
-    // console.log(response)
-    res.status(201).json(response)
+    return successResponse(res, 'User created successfully', 201, result.rows[0])
   }
   catch (error: any) {
-    const response = {
-      status: false,
-      message: error.message,
-      statusCode: 500,
-      data: error
-    }
-    res.status(500).json(response)
+    return errorResponse(res, error.message, error)
   }
 })
 
@@ -93,25 +85,12 @@ app.get('/api/users', async (req: Request, res: Response) => {
 
     // console.log(result.rows)
 
-    const response = {
-      status: true,
-      message: "Users retrive successfully!",
-      statusCode: 200,
-      data: result.rows
-    }
-    res.status(200).json(response)
+    return successResponse(res, 'Users retrive sucessfully!', 200, result.rows)
   }
   catch (error: any) {
-    const response = {
-      status: false,
-      message: error.message,
-      statusCode: 500,
-      data: error
-    }
-    res.status(500).json(response)
+    return errorResponse(res, error.message, error)
   }
 })
-
 
 
 //& GET SINGLE USER
@@ -125,28 +104,12 @@ app.get('/api/users/:id', async (req: Request, res: Response) => {
     `, [id]);
 
     if (result.rows.length === 0) {
-      const response = {
-        status: false,
-        message: "not found",
-        statusCode: 404,
-      }
-      return res.status(404).json(response)
+      return notFoundResponse(res)
     }
-    const response = {
-      status: true,
-      message: "User retrive successfully!",
-      statusCode: 200,
-      data: result.rows
-    }
-    return res.status(200).json(response)
-  } catch (error: any) {
-    const response = {
-      status: false,
-      message: error.message,
-      statusCode: 500,
-      data: error
-    }
-    res.status(500).json(response)
+    return successResponse(res, 'User retrive sucessfully!', 200, result.rows)
+  } 
+  catch (error: any) {
+    return errorResponse(res, error.message, error)
   }
 })
 
@@ -154,9 +117,8 @@ app.get('/api/users/:id', async (req: Request, res: Response) => {
 //& PUT METHOD
 app.put('/api/users/:id', async (req: Request, res: Response) => {
   const id = Number(req.params.id)
-  // console.log(id)
   const { name, password, age, is_active } = req.body
-  // console.log(name, password, age, is_active)
+  //  console.log(name, password, age, is_active)
 
   try {
     const result = await pool.query(`
@@ -164,34 +126,19 @@ app.put('/api/users/:id', async (req: Request, res: Response) => {
     SET name = COALESCE($1, name), 
     password = COALESCE($2, password), 
     age = COALESCE($3, age), 
-    is_active = COALESCE($4, is_active)
+    is_active = COALESCE($4, is_active),
+    update_at = NOW()
     WHERE id = $5
     RETURNING *
   `, [name, password, age, is_active, id])
 
     if (result.rows.length === 0) {
-      const response = {
-        status: false,
-        message: "not found",
-        statusCode: 404,
-      }
-      return res.status(404).json(response)
+      return notFoundResponse(res)
     }
-    const response = {
-      status: true,
-      message: "User updated successfully!",
-      statusCode: 200,
-      data: result.rows
-    }
-    return res.status(200).json(response)
-  } catch (error: any) {
-    const response = {
-      status: false,
-      message: error.message,
-      statusCode: 500,
-      data: error
-    }
-    res.status(500).json(response)
+   return successResponse(res, 'User update successfully!', 200, result.rows)
+  } 
+  catch (error: any) {
+    return errorResponse(res, error.message, error)
   }
 })
 
@@ -208,28 +155,12 @@ app.delete('/api/users/:id', async (req: Request, res: Response) => {
   `, [id])
 
     if (result.rowCount === 0) {
-      const response = {
-        status: false,
-        message: "not found",
-        statusCode: 404,
-      }
-      return res.status(404).json(response)
+      return notFoundResponse(res)
     }
-    const response = {
-      status: true,
-      message: "User deleted successfully!",
-      statusCode: 200,
-    }
-    return res.status(200).json(response)
+    return successResponse(res, 'User deleted successfully', 200)
 
   } catch (error: any) {
-    const response = {
-      status: false,
-      message: error.message,
-      statusCode: 500,
-      data: error
-    }
-    res.status(500).json(response)
+    return errorResponse(res, error.message, error)
   }
 })
 

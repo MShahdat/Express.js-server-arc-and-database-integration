@@ -7,7 +7,7 @@ dotenv.config({
 
 
 const config = {
-  connectionString : process.env.CONNECTIONSTRING,
+  connectionString : process.env.CONNECTION_STRING,
   port : process.env.PORT 
 }
 
